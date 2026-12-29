@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karten-Playground | UNO, Blackjack, Poker & Hi-Lo</title>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --table-green: #14532d;
+    --table-felt: radial-gradient(circle at center, #166534 0%, #064e3b 70%, #022c22 100%);
+    --panel-bg: rgba(15, 23, 42, 0.85);
+    --accent: #f59e0b;
+    --accent-hover: #d97706;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --card-w: 85px;
+    --card-h: 122px;
+    --uno-red: #ef4444;
+    --uno-blue: #3b82f6;
+    --uno-green: #22c55e;
+    --uno-yellow: #eab308;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+  body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Header & Navigation */
+  header {
+    background: #020617;
+    border-bottom: 1px solid #1e293b;
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    z-index: 20;
+  }
+
+  .brand {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--accent);
+  }
+
+  nav {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .nav-btn {
+    background: #1e293b;
+    color: var(--text-muted);
+    border: 1px solid #334155;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+
+  .nav-btn:hover { background: #334155; color: #fff; }
+  .nav-btn.active {
+    background: var(--accent);
+    color: #020617;
+    border-color: var(--accent);
+  }
+
+  .wallet-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: #1e293b;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid #334155;
+    font-weight: 700;
+  }
+
+  .wallet-amount { color: #fbbf24; }
+
+  .icon-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 1.1rem;
+    padding: 0.2rem;
+  }
+  .icon-btn:hover { color: #fff; }
+
+  /* Main Table Area */
+  main {
+    flex: 1;
+    background: var(--table-felt);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: inset 0 0 80px rgba(0,0,0,0.7);
+  }
+
+  .game-section {
+    display: none;
+    width: 100%;
+    max-width: 1000px;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+  }
+  .game-section.active { display: flex; }
+
+  /* Buttons & Controls */
+  .btn {
+    background: var(--accent);
+    color: #020617;
+    border: none;
+    padding: 0.65rem 1.3rem;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.2s;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+  }
+  .btn:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-secondary { background: #334155; color: #fff; }
+  .btn-secondary:hover:not(:disabled) { background: #475569; }
+
+  .btn-danger { background: #ef4444; color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #dc2626; }
+
+  .btn-success { background: #22c55e; color: #020617; }
+  .btn-success:hover:not(:disabled) { background: #16a34a; }
+
+  .status-banner {
+    background: var(--panel-bg);
+    border: 1px solid rgba(255,255,255,0.15);
+    padding: 0.65rem 1.5rem;
+    border-radius: 999px;
+    font-weight: 600;
+    text-align: center;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+  }
+
+  /* Standard Playing Cards */
+  .hand {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    min-height: calc(var(--card-h) + 10px);
+    align-items: center;
+  }
+
+  .card {
+    width: var(--card-w);
+    height: var(--card-h);
+    background: #fff;
+    border-radius: 10px;
+    color: #0f172a;
+    position: relative;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 8px;
+    user-select: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+    font-weight: 800;
+  }
+
+  .card.red { color: #dc2626; }
+  .card.black { color: #0f172a; }
+
+  .card-corner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+    font-size: 1rem;
+  }
+  .card-corner.bottom { transform: rotate(180deg); align-self: flex-end; }
+  .card-center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2.2rem;
+  }
+
+  .card.back {
+    background: repeating-linear-gradient(45deg, #1e3a8a, #1e3a8a 8px, #1d4ed8 8px, #1d4ed8 16px);
+    border: 3px solid #fff;
+    color: transparent;
+  }
+  .card.back * { display: none; }
+
+  /* Poker Hold State */
+  .card.clickable { cursor: pointer; }
+  .card.clickable:hover { transform: translateY(-6px); }
+  .card.held {
+    transform: translateY(-12px);
+    box-shadow: 0 0 0 3px var(--accent), 0 10px 20px rgba(0,0,0,0.5);
+  }
+  .hold-badge {
+    position: absolute;
+    top: -12px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent);
+    color: #020617;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 900;
+    letter-spacing: 1px;
+  }
+
+  /* UNO Cards */
+  .uno-card {
+    width: var(--card-w);
+    height: var(--card-h);
+    border-radius: 10px;
+    border: 4px solid #fff;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 900;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+    user-select: none;
+    transition: transform 0.18s, filter 0.18s;
+    overflow: hidden;
+  }
+
+  .uno-card.red { background: var(--uno-red); }
+  .uno-card.blue { background: var(--uno-blue); }
+  .uno-card.green { background: var(--uno-green); }
+  .uno-card.yellow { background: var(--uno-yellow); color: #0f172a; }
+  .uno-card.wild {
+    background: conic-gradient(var(--uno-red) 0 90deg, var(--uno-blue) 90deg 180deg, var(--uno-yellow) 180deg 270deg, var(--uno-green) 270deg 360deg);
+  }
+
+  .uno-card::before {
+    content: '';
+    position: absolute;
+    width: 70%;
+    height: 75%;
+    border: 3px solid rgba(255,255,255,0.85);
+    border-radius: 50%;
+    transform: rotate(25deg);
+    pointer-events: none;
+  }
+
+  .uno-card.yellow::before { border-color: rgba(15,23,42,0.25); }
+
+  .uno-val {
+    font-size: 2rem;
+    z-index: 2;
+    text-shadow: 1px 2px 4px rgba(0,0,0,0.4);
+  }
+  .uno-card.yellow .uno-val { text-shadow: none; }
+  .uno-card.wild .uno-val {
+    background: #0f172a;
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 1.25rem;
+  }
+
+  .uno-corner {
+    position: absolute;
+    font-size: 0.85rem;
+    z-index: 2;
+  }
+  .uno-corner.tl { top: 4px; left: 6px; }
+  .uno-corner.br { bottom: 4px; right: 6px; transform: rotate(180deg); }
+
+  .uno-card.playable { cursor: pointer; }
+  .uno-card.playable:hover { transform: translateY(-10px); box-shadow: 0 10px 20px rgba(0,0,0,0.6); }
+  .uno-card.unplayable { filter: brightness(0.65); cursor: not-allowed; }
+
+  .uno-back {
+    background: #0f172a !important;
+    border: 4px solid #fff;
+  }
+  .uno-back::before {
+    background: var(--uno-red);
+    border-color: var(--uno-red);
+  }
+  .uno-back .uno-val {
+    color: var(--uno-yellow);
+    font-size: 1.1rem;
+    transform: rotate(-20deg);
+    letter-spacing: 1px;
+  }
+
+  /* UNO Layout */
+  .uno-board {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5rem;
+    margin: 0.5rem 0;
+  }
+
+  .color-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.8rem;
+    background: var(--panel-bg);
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  .color-dot {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+  }
+
+  /* Modal for UNO Color Picker */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: #1e293b;
+    padding: 1.5rem;
+    border-radius: 16px;
+    border: 1px solid #334155;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .color-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .color-choice {
+    width: 80px; height: 80px;
+    border-radius: 12px;
+    border: 3px solid #fff;
+    cursor: pointer;
+    font-weight: 800;
+    color: #fff;
+    transition: transform 0.15s;
+  }
+  .color-choice:hover { transform: scale(1.06); }
+
+  /* Betting & Chips */
+  .bet-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    background: var(--panel-bg);
+    padding: 0.75rem 1.25rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .chip-btn {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 3px dashed #fff;
+    font-weight: 800;
+    font-size: 0.85rem;
+    cursor: pointer;
+    color: #fff;
+    transition: transform 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .chip-btn:hover:not(:disabled) { transform: scale(1.1); }
+  .chip-10 { background: #2563eb; }
+  .chip-50 { background: #dc2626; }
+  .chip-100 { background: #16a34a; }
+  .chip-500 { background: #7c3aed; }
+
+  .score-tag {
+    background: rgba(0,0,0,0.5);
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+
+  .paytable {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.35rem 1rem;
+    background: var(--panel-bg);
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    width: 100%;
+    max-width: 750px;
+  }
+  .paytable-item { display: flex; justify-content: space-between; color: var(--text-muted); }
+  .paytable-item.win { color: var(--accent); font-weight: 800; }
+
+  @media (max-width: 640px) {
+    :root { --card-w: 66px; --card-h: 96px; }
+    .card-center { font-size: 1.6rem; }
+    .uno-val { font-size: 1.4rem; }
+    header { padding: 0.6rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">🃏 Karten-Playground</div>
+  <nav>
+    <button class="nav-btn active" onclick="switchGame('uno')">UNO</button>
+    <button class="nav-btn" onclick="switchGame('blackjack')">Blackjack</button>
+    <button class="nav-btn" onclick="switchGame('poker')">Video Poker</button>
+    <button class="nav-btn" onclick="switchGame('hilo')">Higher / Lower</button>
+  </nav>
+  <div class="wallet-bar">
+    <span>🪙 <span id="wallet-display" class="wallet-amount">1000</span></span>
+    <button class="icon-btn" title="Chips aufladen (falls < 100)" onclick="refillChips()">➕</button>
+    <button class="icon-btn" id="sound-toggle" title="Sound an/aus" onclick="toggleSound()">🔊</button>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== UNO ==================== -->
+  <section id="game-uno" class="game-section active">
+    <div style="display:flex; gap:1rem; align-items:center; flex-wrap:wrap; justify-content:center;">
+      <span class="score-tag">Bot Karten: <span id="uno-bot-count">7</span></span>
+      <div class="color-indicator">
+        Aktuelle Farbe: <span id="uno-color-dot" class="color-dot"></span>
+        <span id="uno-color-name" style="font-weight:700;">-</span>
+      </div>
+      <button class="btn btn-secondary" style="padding:0.35rem 0.8rem; font-size:0.85rem;" onclick="initUno()">Neues UNO-Spiel</button>
+    </div>
+
+    <div id="uno-bot-hand" class="hand"></div>
+
+    <div class="uno-board">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:0.4rem;">
+        <div id="uno-deck" class="uno-card uno-back playable" onclick="unoDrawCard()">
+          <span class="uno-val">UNO</span>
+        </div>
+        <span style="font-size:0.8rem; color:var(--text-muted);">Ziehen</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; align-items:center; gap:0.4rem;">
+        <div id="uno-discard"></div>
+        <span style="font-size:0.8rem; color:var(--text-muted);">Ablage</span>
+      </div>
+
+      <button id="uno-shout-btn" class="btn btn-danger" style="border-radius:50%; width:70px; height:70px; font-size:0.9rem; display:none;" onclick="shoutUno()">UNO!</button>
+    </div>
+
+    <div id="uno-status" class="status-banner">Du bist dran! Spiele eine passende Karte oder ziehe.</div>
+    <div id="uno-player-hand" class="hand"></div>
+  </section>
+
+  <!-- ==================== BLACKJACK ==================== -->
+  <section id="game-blackjack" class="game-section">
+    <div class="score-tag">Dealer: <span id="bj-dealer-score">0</span></div>
+    <div id="bj-dealer-hand" class="hand"></div>
+
+    <div id="bj-status" class="status-banner">Setze deinen Einsatz und drücke auf "Geben".</div>
+
+    <div class="score-tag">Du: <span id="bj-player-score">0</span> | Einsatz: 🪙 <span id="bj-bet-display">0</span></div>
+    <div id="bj-player-hand" class="hand"></div>
+
+    <div id="bj-bet-controls" class="bet-controls">
+      <button class="chip-btn chip-10" onclick="bjAddBet(10)">10</button>
+      <button class="chip-btn chip-50" onclick="bjAddBet(50)">50</button>
+      <button class="chip-btn chip-100" onclick="bjAddBet(100)">100</button>
+      <button class="chip-btn chip-500" onclick="bjAddBet(500)">500</button>
+      <button class="btn btn-secondary" onclick="bjClearBet()">Reset</button>
+      <button class="btn btn-success" id="bj-deal-btn" onclick="bjDeal()" disabled>Geben</button>
+    </div>
+
+    <div id="bj-action-controls" class="bet-controls" style="display:none;">
+      <button class="btn btn-success" onclick="bjHit()">Karte (Hit)</button>
+      <button class="btn btn-danger" onclick="bjStand()">Bleiben (Stand)</button>
+      <button class="btn" id="bj-double-btn" onclick="bjDouble()">Verdoppeln</button>
+    </div>
+  </section>
+
+  <!-- ==================== VIDEO POKER ==================== -->
+  <section id="game-poker" class="game-section">
+    <div class="paytable" id="poker-paytable">
+      <div class="paytable-item" data-hand="Royal Flush"><span>Royal Flush</span><span>250x</span></div>
+      <div class="paytable-item" data-hand="Straight Flush"><span>Straight Flush</span><span>50x</span></div>
+      <div class="paytable-item" data-hand="Vierling"><span>Vierling</span><span>25x</span></div>
+      <div class="paytable-item" data-hand="Full House"><span>Full House</span><span>9x</span></div>
+      <div class="paytable-item" data-hand="Flush"><span>Flush</span><span>6x</span></div>
+      <div class="paytable-item" data-hand="Straße"><span>Straße</span><span>4x</span></div>
+      <div class="paytable-item" data-hand="Drilling"><span>Drilling</span><span>3x</span></div>
+      <div class="paytable-item" data-hand="Zwei Paare"><span>Zwei Paare</span><span>2x</span></div>
+      <div class="paytable-item" data-hand="Jacks or Better"><span>Bube oder besser</span><span>1x</span></div>
+    </div>
+
+    <div id="poker-status" class="status-banner">Wähle einen Einsatz für Jacks or Better!</div>
+    <div id="poker-hand" class="hand"></div>
+
+    <div class="bet-controls">
+      <span style="font-weight:700;">Einsatz:</span>
+      <select id="poker-bet-select" style="padding:0.45rem; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; font-weight:700;">
+        <option value="10">🪙 10</option>
+        <option value="50" selected>🪙 50</option>
+        <option value="100">🪙 100</option>
+        <option value="250">🪙 250</option>
+      </select>
+      <button class="btn btn-success" id="poker-deal-btn" onclick="pokerDeal()">Geben</button>
+      <button class="btn" id="poker-draw-btn" onclick="pokerDraw()" style="display:none;">Tauschen</button>
+    </div>
+  </section>
+
+  <!-- ==================== HIGHER OR LOWER ==================== -->
+  <section id="game-hilo" class="game-section">
+    <div style="display:flex; gap:1rem;">
+      <span class="score-tag">Streak: <span id="hilo-streak">0</span></span>
+      <span class="score-tag">Multiplikator: <span id="hilo-mult">1.0</span>x</span>
+      <span class="score-tag">Pot: 🪙 <span id="hilo-pot">0</span></span>
+    </div>
+
+    <div id="hilo-status" class="status-banner">2 ist niedrigste, Ass ist höchste Karte. Setze deinen Einsatz!</div>
+
+    <div class="hand">
+      <div id="hilo-current-card"></div>
+      <div id="hilo-next-card" class="card back"></div>
+    </div>
+
+    <div id="hilo-bet-controls" class="bet-controls">
+      <button class="btn" onclick="hiloStart(25)">Start mit 🪙 25</button>
+      <button class="btn" onclick="hiloStart(50)">Start mit 🪙 50</button>
+      <button class="btn" onclick="hiloStart(100)">Start mit 🪙 100</button>
+    </div>
+
+    <div id="hilo-action-controls" class="bet-controls" style="display:none;">
+      <button class="btn btn-success" onclick="hiloGuess('high')">⬆️ Höher</button>
+      <button class="btn btn-danger" onclick="hiloGuess('low')">⬇️ Tiefer</button>
+      <button class="btn" id="hilo-cashout-btn" onclick="hiloCashout()" disabled>💰 Auszahlen</button>
+    </div>
+  </section>
+</main>
+
+<!-- UNO Farbwahl Modal -->
+<div id="uno-color-modal" class="modal-overlay">
+  <div class="modal-box">
+    <h3>Wähle eine Farbe</h3>
+    <div class="color-grid">
+      <button class="color-choice" style="background:var(--uno-red)" onclick="selectWildColor('red')">Rot</button>
+      <button class="color-choice" style="background:var(--uno-blue)" onclick="selectWildColor('blue')">Blau</button>
+      <button class="color-choice" style="background:var(--uno-green)" onclick="selectWildColor('green')">Grün</button>
+      <button class="color-choice" style="background:var(--uno-yellow); color:#0f172a;" onclick="selectWildColor('yellow')">Gelb</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==================== GLOBALER STATE & AUDIO ==================== */
+  let chips = 1000;
+  let soundEnabled = true;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+
+  function playTone(freq, type = 'sine', duration = 0.08) {
+    if (!soundEnabled) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function soundCard() { playTone(320, 'triangle', 0.06); }
+  function soundWin() { playTone(523, 'sine', 0.1); setTimeout(() => playTone(659, 'sine', 0.15), 90); }
+  function soundLose() { playTone(200, 'sawtooth', 0.18); }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
+  }
+
+  function updateWallet(amount = 0) {
+    chips += amount;
+    document.getElementById('wallet-display').textContent = chips;
+  }
+
+  function refillChips() {
+    if (chips < 100) {
+      chips = 1000;
+      updateWallet(0);
+      soundWin();
+      alert('Konto wieder auf 1000 Chips aufgeladen!');
+    } else {
+      alert('Du hast noch genug Chips zum Spielen!');
+    }
+  }
+
+  function switchGame(gameId) {
+    document.querySelectorAll('.game-section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`game-${gameId}`).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  /* ==================== STANDARD 52-KARTEN DECK HELFER ==================== */
+  const SUITS = [
+    { symbol: '♠', color: 'black', name: 'spades' },
+    { symbol: '♥', color: 'red', name: 'hearts' },
+    { symbol: '♦', color: 'red', name: 'diamonds' },
+    { symbol: '♣', color: 'black', name: 'clubs' }
+  ];
+  const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+
+  function createStandardDeck() {
+    const deck = [];
+    for (let s of SUITS) {
+      for (let i = 0; i < RANKS.length; i++) {
+        deck.push({ suit: s.symbol, color: s.color, rank: RANKS[i], numVal: i + 2 });
+      }
+    }
+    return shuffle(deck);
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function renderStandardCard(card, hidden = false, extraClass = '') {
+    if (hidden) return `<div class="card back ${extraClass}"></div>`;
+    return `
+      <div class="card ${card.color} ${extraClass}">
+        <div class="card-corner"><span>${card.rank}</span><span>${card.suit}</span></div>
+        <div class="card-center">${card.suit}</div>
+        <div class="card-corner bottom"><span>${card.rank}</span><span>${card.suit}</span></div>
+      </div>
+    `;
+  }
+
+  /* ==================== 1. UNO SPIEL ==================== */
+  let unoDeck = [], unoDiscard = [], unoPlayer = [], unoBot = [];
+  let unoActiveColor = 'red';
+  let unoPlayerTurn = true;
+  let unoGameOver = false;
+  let unoPendingWildIndex = null;
+  let unoShouted = false;
+
+  const unoColorNames = { red: 'Rot', blue: 'Blau', green: 'Grün', yellow: 'Gelb' };
+  const unoColorCss = { red: 'var(--uno-red)', blue: 'var(--uno-blue)', green: 'var(--uno-green)', yellow: 'var(--uno-yellow)' };
+
+  function createUnoDeck() {
+    const colors = ['red', 'blue', 'green', 'yellow'];
+    const deck = [];
+    for (let c of colors) {
+      deck.push({ color: c, value: '0', label: '0' });
+      for (let i = 1; i <= 9; i++) {
+        deck.push({ color: c, value: String(i), label: String(i) });
+        deck.push({ color: c, value: String(i), label: String(i) });
+      }
+      for (let k = 0; k < 2; k++) {
+        deck.push({ color: c, value: 'skip', label: '⊘' });
+        deck.push({ color: c, value: 'reverse', label: '⇄' });
+        deck.push({ color: c, value: 'draw2', label: '+2' });
+      }
+    }
+    for (let k = 0; k < 4; k++) {
+      deck.push({ color: 'wild', value: 'wild', label: '🎨' });
+      deck.push({ color: 'wild', value: 'wild4', label: '+4' });
+    }
+    return shuffle(deck);
+  }
+
+  function initUno() {
+    unoDeck = createUnoDeck();
+    unoDiscard = [];
+    unoPlayer = unoDeck.splice(0, 7);
+    unoBot = unoDeck.splice(0, 7);
+
+    // Erste Karte darf keine Wild-Karte sein
+    let firstIdx = unoDeck.findIndex(c => c.color !== 'wild' && !isNaN(c.value));
+    unoDiscard.push(unoDeck.splice(firstIdx, 1)[0]);
+    unoActiveColor = unoDiscard[0].color;
+    unoPlayerTurn = true;
+    unoGameOver = false;
+    unoShouted = false;
+
+    setUnoStatus('Du bist dran! Spiele eine passende Karte oder ziehe.');
+    renderUno();
+  }
+
+  function setUnoStatus(msg) {
+    document.getElementById('uno-status').textContent = msg;
+  }
+
+  function isUnoPlayable(card) {
+    const top = unoDiscard[unoDiscard.length - 1];
+    return card.color === 'wild' || card.color === unoActiveColor || card.value === top.value;
+  }
+
+  function renderUnoCardHtml(card, playable = false, onClickStr = '') {
+    const cls = playable ? 'playable' : (onClickStr ? 'unplayable' : '');
+    const clickAttr = playable && onClickStr ? `onclick="${onClickStr}"` : '';
+    return `
+      <div class="uno-card ${card.color} ${cls}" ${clickAttr}>
+        <span class="uno-corner tl">${card.label}</span>
+        <span class="uno-val">${card.label}</span>
+        <span class="uno-corner br">${card.label}</span>
+      </div>
+    `;
+  }
+
+  function renderUno() {
+    document.getElementById('uno-bot-count').textContent = unoBot.length;
+    document.getElementById('uno-color-dot').style.background = unoColorCss[unoActiveColor];
+    document.getElementById('uno-color-name').textContent = unoColorNames[unoActiveColor];
+
+    // Bot Hand (verdeckt)
+    document.getElementById('uno-bot-hand').innerHTML = unoBot.map(() =>
+      `<div class="uno-card uno-back" style="width:52px; height:76px; margin-left:-18px;"><span class="uno-val" style="font-size:0.75rem;">UNO</span></div>`
+    ).join('');
+
+    // Ablagestapel
+    const top = unoDiscard[unoDiscard.length - 1];
+    document.getElementById('uno-discard').innerHTML = renderUnoCardHtml(top, false);
+
+    // Spieler Hand
+    const pHandEl = document.getElementById('uno-player-hand');
+    pHandEl.innerHTML = unoPlayer.map((card, idx) => {
+      const canPlay = unoPlayerTurn && !unoGameOver && isUnoPlayable(card);
+      return renderUnoCardHtml(card, canPlay, `unoPlayCard(${idx})`);
+    }).join('');
+
+    // UNO Button anzeigen wenn <= 2 Karten
+    const shoutBtn = document.getElementById('uno-shout-btn');
+    if (unoPlayer.length <= 2 && !unoShouted && !unoGameOver) {
+      shoutBtn.style.display = 'block';
+    } else {
+      shoutBtn.style.display = 'none';
+    }
+  }
+
+  function shoutUno() {
+    unoShouted = true;
+    playTone(700, 'sine', 0.15);
+    document.getElementById('uno-shout-btn').style.display = 'none';
+    setUnoStatus('UNO gerufen! Gut gemacht!');
+  }
+
+  function drawFromUnoDeck(count) {
+    const drawn = [];
+    for (let i = 0; i < count; i++) {
+      if (unoDeck.length === 0) {
+        if (unoDiscard.length <= 1) break;
+        const top = unoDiscard.pop();
+        unoDeck = shuffle(unoDiscard);
+        unoDiscard = [top];
+      }
+      drawn.push(unoDeck.pop());
+    }
+    return drawn;
+  }
+
+  function unoPlayCard(index) {
+    if (!unoPlayerTurn || unoGameOver) return;
+    const card = unoPlayer[index];
+    if (!isUnoPlayable(card)) return;
+
+    soundCard();
+
+    if (card.color === 'wild') {
+      unoPendingWildIndex = index;
+      document.getElementById('uno-color-modal').classList.add('open');
+      return;
+    }
+
+    executeUnoMove('player', index, card.color);
+  }
+
+  function selectWildColor(color) {
+    document.getElementById('uno-color-modal').classList.remove('open');
+    if (unoPendingWildIndex !== null) {
+      const idx = unoPendingWildIndex;
+      unoPendingWildIndex = null;
+      executeUnoMove('player', idx, color);
+    }
+  }
+
+  function executeUnoMove(who, cardIndex, chosenColor) {
+    const hand = who === 'player' ? unoPlayer : unoBot;
+    const oppHand = who === 'player' ? unoBot : unoPlayer;
+    const card = hand.splice(cardIndex, 1)[0];
+    unoDiscard.push(card);
+    unoActiveColor = chosenColor;
+
+    // UNO Straf-Check für Spieler
+    if (who === 'player' && hand.length === 1 && !unoShouted) {
+      hand.push(...drawFromUnoDeck(2));
+      setUnoStatus('UNO vergessen! +2 Strafkarten!');
+      soundLose();
+      unoPlayerTurn = false;
+      renderUno();
+      setTimeout(unoBotTurn, 1100);
+      return;
+    }
+    if (who === 'player' && hand.length > 2) unoShouted = false;
+
+    // Gewinn-Check
+    if (hand.length === 0) {
+      unoGameOver = true;
+      renderUno();
+      if (who === 'player') {
+        soundWin();
+        updateWallet(150);
+        setUnoStatus('🎉 GEWONNEN! Du erhältst +150 Chips!');
+      } else {
+        soundLose();
+        setUnoStatus('🤖 Der Bot hat gewonnen! Versuch es nochmal.');
+      }
+      return;
+    }
+
+    // Spezialkarten-Effekte (im 1v1 bedeuten Skip & Reverse nochmal dran)
+    let keepTurn = false;
+    if (card.value === 'skip' || card.value === 'reverse') {
+      keepTurn = true;
+      setUnoStatus(who === 'player' ? 'Bot setzt aus! Du bist nochmal dran.' : 'Du setzt aus! Bot ist nochmal dran.');
+    } else if (card.value === 'draw2') {
+      oppHand.push(...drawFromUnoDeck(2));
+      keepTurn = true;
+      setUnoStatus(who === 'player' ? 'Bot zieht +2 und setzt aus!' : 'Du ziehst +2 und setzt aus!');
+    } else if (card.value === 'wild4') {
+      oppHand.push(...drawFromUnoDeck(4));
+      keepTurn = true;
+      setUnoStatus(who === 'player' ? `Farbe ${unoColorNames[chosenColor]}! Bot zieht +4!` : `Bot wählt ${unoColorNames[chosenColor]}! Du ziehst +4!`);
+    } else {
+      setUnoStatus(who === 'player' ? 'Bot denkt nach...' : 'Du bist dran!');
+    }
+
+    if (who === 'player') {
+      unoPlayerTurn = keepTurn;
+      renderUno();
+      if (!unoPlayerTurn) setTimeout(unoBotTurn, 900);
+    } else {
+      unoPlayerTurn = !keepTurn;
+      renderUno();
+      if (keepTurn) setTimeout(unoBotTurn, 900);
+    }
+  }
+
+  function unoDrawCard() {
+    if (!unoPlayerTurn || unoGameOver) return;
+    soundCard();
+    const drawn = drawFromUnoDeck(1);
+    if (drawn.length > 0) {
+      unoPlayer.push(drawn[0]);
+      unoShouted = false;
+      if (isUnoPlayable(drawn[0])) {
+        setUnoStatus('Gezogene Karte passt! Du kannst sie jetzt spielen.');
+        renderUno();
+        return;
+      }
+    }
+    setUnoStatus('Keine passende Karte gezogen. Bot ist dran.');
+    unoPlayerTurn = false;
+    renderUno();
+    setTimeout(unoBotTurn, 850);
+  }
+
+  function unoBotTurn() {
+    if (unoGameOver) return;
+    let idx = unoBot.findIndex(c => c.color !== 'wild' && isUnoPlayable(c));
+    if (idx === -1) idx = unoBot.findIndex(c => isUnoPlayable(c));
+
+    if (idx !== -1) {
+      const card = unoBot[idx];
+      let chosenColor = card.color;
+      if (chosenColor === 'wild') {
+        const counts = { red: 0, blue: 0, green: 0, yellow: 0 };
+        unoBot.forEach(c => { if (counts[c.color] !== undefined) counts[c.color]++; });
+        chosenColor = Object.keys(counts).reduce((a, b) => counts[a] >= counts[b] ? a : b);
+      }
+      soundCard();
+      executeUnoMove('bot', idx, chosenColor);
+    } else {
+      const drawn = drawFromUnoDeck(1);
+      if (drawn.length > 0) {
+        unoBot.push(drawn[0]);
+        if (isUnoPlayable(drawn[0])) {
+          const newIdx = unoBot.length - 1;
+          let col = drawn[0].color === 'wild' ? 'red' : drawn[0].color;
+          soundCard();
+          executeUnoMove('bot', newIdx, col);
+          return;
+        }
+      }
+      setUnoStatus('Bot musste ziehen. Du bist dran!');
+      unoPlayerTurn = true;
+      renderUno();
+    }
+  }
+
+  /* ==================== 2. BLACKJACK ==================== */
+  let bjDeck = [], bjPlayer = [], bjDealer = [];
+  let bjBet = 0, bjInProgress = false;
+
+  function bjAddBet(amt) {
+    if (bjInProgress) return;
+    if (chips >= amt) {
+      updateWallet(-amt);
+      bjBet += amt;
+      playTone(440, 'sine', 0.05);
+      document.getElementById('bj-bet-display').textContent = bjBet;
+      document.getElementById('bj-deal-btn').disabled = false;
+    }
+  }
+
+  function bjClearBet() {
+    if (bjInProgress || bjBet === 0) return;
+    updateWallet(bjBet);
+    bjBet = 0;
+    document.getElementById('bj-bet-display').textContent = 0;
+    document.getElementById('bj-deal-btn').disabled = true;
+  }
+
+  function calcBjScore(hand) {
+    let total = 0, aces = 0;
+    for (let c of hand) {
+      if (c.rank === 'A') { total += 11; aces++; }
+      else if (['K','Q','J'].includes(c.rank)) total += 10;
+      else total += parseInt(c.rank);
+    }
+    while (total > 21 && aces > 0) { total -= 10; aces--; }
+    return total;
+  }
+
+  function renderBj(hideDealer = true) {
+    document.getElementById('bj-player-hand').innerHTML = bjPlayer.map(c => renderStandardCard(c)).join('');
+    document.getElementById('bj-dealer-hand').innerHTML = bjDealer.map((c, i) => renderStandardCard(c, hideDealer && i === 1)).join('');
+    document.getElementById('bj-player-score').textContent = calcBjScore(bjPlayer);
+    document.getElementById('bj-dealer-score').textContent = hideDealer ? '?' : calcBjScore(bjDealer);
+  }
+
+  function bjDeal() {
+    if (bjBet === 0) return;
+    bjDeck = createStandardDeck();
+    bjPlayer = [bjDeck.pop(), bjDeck.pop()];
+    bjDealer = [bjDeck.pop(), bjDeck.pop()];
+    bjInProgress = true;
+    soundCard();
+
+    document.getElementById('bj-bet-controls').style.display = 'none';
+    document.getElementById('bj-action-controls').style.display = 'flex';
+    document.getElementById('bj-double-btn').disabled = chips < bjBet;
+    document.getElementById('bj-status').textContent = 'Ziehen (Hit) oder Bleiben (Stand)?';
+
+    renderBj(true);
+
+    if (calcBjScore(bjPlayer) === 21) {
+      bjFinish(true);
+    }
+  }
+
+  function bjHit() {
+    if (!bjInProgress) return;
+    soundCard();
+    bjPlayer.push(bjDeck.pop());
+    document.getElementById('bj-double-btn').disabled = true;
+    renderBj(true);
+
+    const score = calcBjScore(bjPlayer);
+    if (score > 21) bjFinish();
+    else if (score === 21) bjStand();
+  }
+
+  function bjDouble() {
+    if (!bjInProgress || chips < bjBet) return;
+    updateWallet(-bjBet);
+    bjBet *= 2;
+    document.getElementById('bj-bet-display').textContent = bjBet;
+    bjPlayer.push(bjDeck.pop());
+    soundCard();
+    renderBj(true);
+    if (calcBjScore(bjPlayer) > 21) bjFinish();
+    else bjStand();
+  }
+
+  function bjStand() {
+    if (!bjInProgress) return;
+    while (calcBjScore(bjDealer) < 17) {
+      bjDealer.push(bjDeck.pop());
+    }
+    bjFinish();
+  }
+
+  function bjFinish(naturalBj = false) {
+    bjInProgress = false;
+    renderBj(false);
+
+    const pScore = calcBjScore(bjPlayer);
+    const dScore = calcBjScore(bjDealer);
+    let msg = '';
+
+    if (naturalBj && dScore !== 21) {
+      const win = Math.floor(bjBet * 2.5);
+      updateWallet(win);
+      msg = `🃏 BLACKJACK! Gewinn: 🪙 ${win}!`;
+      soundWin();
+    } else if (pScore > 21) {
+      msg = '💥 Überkauft (Bust)! Einsatz verloren.';
+      soundLose();
+    } else if (dScore > 21 || pScore > dScore) {
+      const win = bjBet * 2;
+      updateWallet(win);
+      msg = `🎉 Gewonnen! +🪙 ${win}`;
+      soundWin();
+    } else if (pScore === dScore) {
+      updateWallet(bjBet);
+      msg = '🤝 Unentschieden (Push). Einsatz zurück.';
+    } else {
+      msg = '😞 Dealer gewinnt.';
+      soundLose();
+    }
+
+    document.getElementById('bj-status').textContent = msg;
+    bjBet = 0;
+    document.getElementById('bj-bet-display').textContent = 0;
+    document.getElementById('bj-deal-btn').disabled = true;
+    document.getElementById('bj-action-controls').style.display = 'none';
+    document.getElementById('bj-bet-controls').style.display = 'flex';
+  }
+
+  /* ==================== 3. VIDEO POKER ==================== */
+  let pokerDeck = [], pokerHand = [], pokerHolds = [false,false,false,false,false];
+  let pokerStage = 'idle', pokerBet = 50;
+
+  function renderPoker() {
+    const el = document.getElementById('poker-hand');
+    el.innerHTML = pokerHand.map((c, i) => {
+      const holdClass = pokerHolds[i] ? 'held' : '';
+      const clickClass = pokerStage === 'draw' ? 'clickable' : '';
+      const badge = pokerHolds[i] ? '<div class="hold-badge">HOLD</div>' : '';
+      return `
+        <div style="position:relative;" onclick="togglePokerHold(${i})">
+          ${badge}
+          ${renderStandardCard(c, false, `${holdClass} ${clickClass}`)}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function pokerDeal() {
+    pokerBet = parseInt(document.getElementById('poker-bet-select').value);
+    if (chips < pokerBet) { alert('Nicht genug Chips!'); return; }
+    updateWallet(-pokerBet);
+
+    document.querySelectorAll('.paytable-item').forEach(e => e.classList.remove('win'));
+    pokerDeck = createStandardDeck();
+    pokerHand = pokerDeck.splice(0, 5);
+    pokerHolds = [false,false,false,false,false];
+    pokerStage = 'draw';
+    soundCard();
+
+    document.getElementById('poker-deal-btn').style.display = 'none';
+    document.getElementById('poker-draw-btn').style.display = 'inline-block';
+    document.getElementById('poker-status').textContent = 'Klicke auf Karten zum HALTEN, dann auf "Tauschen".';
+    renderPoker();
+  }
+
+  function togglePokerHold(idx) {
+    if (pokerStage !== 'draw') return;
+    pokerHolds[idx] = !pokerHolds[idx];
+    playTone(500, 'sine', 0.04);
+    renderPoker();
+  }
+
+  function pokerDraw() {
+    if (pokerStage !== 'draw') return;
+    for (let i = 0; i < 5; i++) {
+      if (!pokerHolds[i]) pokerHand[i] = pokerDeck.pop();
+    }
+    pokerStage = 'idle';
+    pokerHolds = [false,false,false,false,false];
+    soundCard();
+    renderPoker();
+
+    document.getElementById('poker-draw-btn').style.display = 'none';
+    document.getElementById('poker-deal-btn').style.display = 'inline-block';
+
+    const result = evaluatePokerHand(pokerHand);
+    if (result.mult > 0) {
+      const win = pokerBet * result.mult;
+      updateWallet(win);
+      soundWin();
+      document.getElementById('poker-status').textContent = `🎉 ${result.name}! Gewinn: 🪙 ${win}`;
+      const row = document.querySelector(`.paytable-item[data-hand="${result.name}"]`);
+      if (row) row.classList.add('win');
+    } else {
+      soundLose();
+      document.getElementById('poker-status').textContent = 'Leider kein Gewinn. Nächster Versuch!';
+    }
+  }
+
+  function evaluatePokerHand(hand) {
+    const vals = hand.map(c => c.numVal).sort((a,b) => a - b);
+    const suits = hand.map(c => c.suit);
+    const isFlush = suits.every(s => s === suits[0]);
+    let isStraight = vals.every((v, i) => i === 0 || v === vals[i-1] + 1);
+    if (!isStraight && vals.join(',') === '2,3,4,5,14') isStraight = true;
+
+    const counts = {};
+    vals.forEach(v => counts[v] = (counts[v] || 0) + 1);
+    const freq = Object.values(counts).sort((a,b) => b - a);
+
+    if (isFlush && isStraight && vals[0] === 10) return { name: 'Royal Flush', mult: 250 };
+    if (isFlush && isStraight) return { name: 'Straight Flush', mult: 50 };
+    if (freq[0] === 4) return { name: 'Vierling', mult: 25 };
+    if (freq[0] === 3 && freq[1] === 2) return { name: 'Full House', mult: 9 };
+    if (isFlush) return { name: 'Flush', mult: 6 };
+    if (isStraight) return { name: 'Straße', mult: 4 };
+    if (freq[0] === 3) return { name: 'Drilling', mult: 3 };
+    if (freq[0] === 2 && freq[1] === 2) return { name: 'Zwei Paare', mult: 2 };
+    if (freq[0] === 2) {
+      const pairVal = parseInt(Object.keys(counts).find(k => counts[k] === 2));
+      if (pairVal >= 11) return { name: 'Jacks or Better', mult: 1 };
+    }
+    return { name: 'Nichts', mult: 0 };
+  }
+
+  /* ==================== 4. HIGHER OR LOWER ==================== */
+  let hiloDeck = [], hiloCurrent = null, hiloBet = 0, hiloStreak = 0, hiloMult = 1.0;
+
+  function hiloStart(bet) {
+    if (chips < bet) { alert('Nicht genug Chips!'); return; }
+    updateWallet(-bet);
+    hiloBet = bet;
+    hiloStreak = 0;
+    hiloMult = 1.0;
+    hiloDeck = createStandardDeck();
+    hiloCurrent = hiloDeck.pop();
+    soundCard();
+
+    document.getElementById('hilo-bet-controls').style.display = 'none';
+    document.getElementById('hilo-action-controls').style.display = 'flex';
+    document.getElementById('hilo-cashout-btn').disabled = true;
+    document.getElementById('hilo-next-card').className = 'card back';
+    document.getElementById('hilo-next-card').innerHTML = '';
+    updateHiloUi('Wird die nächste Karte Höher oder Tiefer?');
+  }
+
+  function updateHiloUi(msg) {
+    document.getElementById('hilo-current-card').outerHTML = renderStandardCard(hiloCurrent, false, '').replace('<div class="card', '<div id="hilo-current-card" class="card');
+    document.getElementById('hilo-streak').textContent = hiloStreak;
+    document.getElementById('hilo-mult').textContent = hiloMult.toFixed(1);
+    document.getElementById('hilo-pot').textContent = Math.floor(hiloBet * hiloMult);
+    document.getElementById('hilo-status').textContent = msg;
+  }
+
+  function hiloGuess(choice) {
+    if (hiloDeck.length === 0) hiloDeck = createStandardDeck();
+    const next = hiloDeck.pop();
+    soundCard();
+
+    const nextEl = document.getElementById('hilo-next-card');
+    nextEl.outerHTML = renderStandardCard(next, false, '').replace('<div class="card', '<div id="hilo-next-card" class="card');
+
+    const won = (choice === 'high' && next.numVal > hiloCurrent.numVal) ||
+                (choice === 'low' && next.numVal < hiloCurrent.numVal);
+    const tie = next.numVal === hiloCurrent.numVal;
+
+    if (tie) {
+      hiloCurrent = next;
+      updateHiloUi('Gleichstand! Weiter geht\'s.');
+    } else if (won) {
+      hiloStreak++;
+      hiloMult += 0.5;
+      hiloCurrent = next;
+      soundWin();
+      document.getElementById('hilo-cashout-btn').disabled = false;
+      updateHiloUi('Richtig! Weiterraten oder Auszahlen?');
+    } else {
+      soundLose();
+      document.getElementById('hilo-status').textContent = `💥 Falsch! Es war ${next.rank}${next.suit}. Einsatz verloren.`;
+      document.getElementById('hilo-action-controls').style.display = 'none';
+      document.getElementById('hilo-bet-controls').style.display = 'flex';
+    }
+  }
+
+  function hiloCashout() {
+    const win = Math.floor(hiloBet * hiloMult);
+    updateWallet(win);
+    soundWin();
+    document.getElementById('hilo-status').textContent = `💰 Ausgezahlt! Du gewinnst 🪙 ${win}!`;
+    document.getElementById('hilo-action-controls').style.display = 'none';
+    document.getElementById('hilo-bet-controls').style.display = 'flex';
+  }
+
+  /* ==================== INIT ==================== */
+  initUno();
+</script>
+</body>
+</html>
